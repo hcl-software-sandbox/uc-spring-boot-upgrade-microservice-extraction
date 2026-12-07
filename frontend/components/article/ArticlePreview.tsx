@@ -105,7 +105,7 @@ const ArticlePreview = ({ article }) => {
           >
             <i className="ion-heart" /> {preview.favoritesCount}
           </button>
-          <BookmarkButton article={preview} style={{ marginLeft: "0.5rem" }} />
+          <BookmarkButton article={article} style={{ marginLeft: "0.5rem" }} />
         </div>
       </div>
 
