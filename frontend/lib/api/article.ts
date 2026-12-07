@@ -29,6 +29,24 @@ const ArticleAPI = {
       },
     }),
 
+  bookmark: (slug, token) =>
+    axios.post(
+      `${SERVER_BASE_URL}/articles/${encodeURIComponent(slug)}/bookmark`,
+      {},
+      {
+        headers: {
+          Authorization: `Token ${token}`,
+        },
+      }
+    ),
+
+  bookmarkedBy: (username, page) =>
+    axios.get(
+      `${SERVER_BASE_URL}/articles?bookmarked=${encodeURIComponent(
+        username
+      )}&${getQuery(10, page)}`
+    ),
+
   favorite: (slug) =>
     axios.post(`${SERVER_BASE_URL}/articles/${slug}/favorite`),
 
@@ -46,6 +64,16 @@ const ArticleAPI = {
 
   unfavorite: (slug) =>
     axios.delete(`${SERVER_BASE_URL}/articles/${slug}/favorite`),
+
+  unbookmark: (slug, token) =>
+    axios.delete(
+      `${SERVER_BASE_URL}/articles/${encodeURIComponent(slug)}/bookmark`,
+      {
+        headers: {
+          Authorization: `Token ${token}`,
+        },
+      }
+    ),
 
   update: async (article, token) => {
     const { data, status } = await axios.put(

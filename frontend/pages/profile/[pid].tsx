@@ -91,7 +91,7 @@ const Profile = ({ initialProfile }) => {
         <div className="row">
           <div className="col-xs-12 col-md-10 offset-md-1">
             <div className="articles-toggle">
-              <ProfileTab profile={profile} />
+              <ProfileTab profile={profile} isUser={isUser} />
             </div>
             <ArticleList />
           </div>
