@@ -1,6 +1,7 @@
 import React from "react";
 
 import ArticleActions from "./ArticleActions";
+import BookmarkButton from "./BookmarkButton";
 import CustomImage from "../common/CustomImage";
 import CustomLink from "../common/CustomLink";
 
@@ -29,6 +30,7 @@ const ArticleMeta = ({ article }) => {
         </span>
       </div>
 
+      <BookmarkButton article={article} />
       <ArticleActions article={article} />
     </div>
   );

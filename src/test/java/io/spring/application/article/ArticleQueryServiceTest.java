@@ -10,12 +10,15 @@ import io.spring.application.data.ArticleData;
 import io.spring.application.data.ArticleDataList;
 import io.spring.core.article.Article;
 import io.spring.core.article.ArticleRepository;
+import io.spring.core.bookmark.ArticleBookmark;
+import io.spring.core.bookmark.ArticleBookmarkRepository;
 import io.spring.core.favorite.ArticleFavorite;
 import io.spring.core.favorite.ArticleFavoriteRepository;
 import io.spring.core.user.FollowRelation;
 import io.spring.core.user.User;
 import io.spring.core.user.UserRepository;
 import io.spring.infrastructure.DbTestBase;
+import io.spring.infrastructure.repository.MyBatisArticleBookmarkRepository;
 import io.spring.infrastructure.repository.MyBatisArticleFavoriteRepository;
 import io.spring.infrastructure.repository.MyBatisArticleRepository;
 import io.spring.infrastructure.repository.MyBatisUserRepository;
@@ -32,7 +35,8 @@ import org.springframework.context.annotation.Import;
   ArticleQueryService.class,
   MyBatisUserRepository.class,
   MyBatisArticleRepository.class,
-  MyBatisArticleFavoriteRepository.class
+  MyBatisArticleFavoriteRepository.class,
+  MyBatisArticleBookmarkRepository.class
 })
 public class ArticleQueryServiceTest extends DbTestBase {
   @Autowired private ArticleQueryService queryService;
@@ -42,6 +46,8 @@ public class ArticleQueryServiceTest extends DbTestBase {
   @Autowired private UserRepository userRepository;
 
   @Autowired private ArticleFavoriteRepository articleFavoriteRepository;
+
+  @Autowired private ArticleBookmarkRepository articleBookmarkRepository;
 
   private User user;
   private Article article;
@@ -64,6 +70,8 @@ public class ArticleQueryServiceTest extends DbTestBase {
     ArticleData fetched = optional.get();
     Assertions.assertEquals(fetched.getFavoritesCount(), 0);
     Assertions.assertFalse(fetched.isFavorited());
+    Assertions.assertEquals(fetched.getBookmarksCount(), 0);
+    Assertions.assertFalse(fetched.isBookmarked());
     Assertions.assertNotNull(fetched.getCreatedAt());
     Assertions.assertNotNull(fetched.getUpdatedAt());
     Assertions.assertTrue(fetched.getTagList().contains("java"));
@@ -81,6 +89,103 @@ public class ArticleQueryServiceTest extends DbTestBase {
     ArticleData articleData = optional.get();
     Assertions.assertEquals(articleData.getFavoritesCount(), 1);
     Assertions.assertTrue(articleData.isFavorited());
+  }
+
+  @Test
+  public void should_get_article_with_right_bookmark_and_bookmark_count() {
+    User anotherUser = new User("other@test.com", "other", "123", "", "");
+    userRepository.save(anotherUser);
+    articleBookmarkRepository.save(new ArticleBookmark(article.getId(), anotherUser.getId()));
+
+    ArticleData bookmarkedBySelf = queryService.findBySlug(article.getSlug(), anotherUser).get();
+    Assertions.assertEquals(bookmarkedBySelf.getBookmarksCount(), 1);
+    Assertions.assertTrue(bookmarkedBySelf.isBookmarked());
+
+    ArticleData viewedByAuthor = queryService.findById(article.getId(), user).get();
+    Assertions.assertEquals(viewedByAuthor.getBookmarksCount(), 1);
+    Assertions.assertFalse(viewedByAuthor.isBookmarked());
+  }
+
+  @Test
+  public void should_query_article_by_bookmark() {
+    User anotherUser = new User("other@email.com", "other", "123", "", "");
+    userRepository.save(anotherUser);
+
+    Article anotherArticle =
+        new Article("new article", "desc", "body", Arrays.asList("test"), anotherUser.getId());
+    articleRepository.save(anotherArticle);
+
+    articleBookmarkRepository.save(new ArticleBookmark(article.getId(), anotherUser.getId()));
+    articleFavoriteRepository.save(new ArticleFavorite(article.getId(), user.getId()));
+
+    ArticleDataList recentArticles =
+        queryService.findRecentArticles(
+            null, null, null, anotherUser.getUsername(), new Page(), anotherUser);
+    Assertions.assertEquals(recentArticles.getArticleDatas().size(), 1);
+    Assertions.assertEquals(recentArticles.getCount(), 1);
+    ArticleData articleData = recentArticles.getArticleDatas().get(0);
+    Assertions.assertEquals(articleData.getId(), article.getId());
+    Assertions.assertEquals(articleData.getBookmarksCount(), 1);
+    Assertions.assertTrue(articleData.isBookmarked());
+    Assertions.assertEquals(articleData.getFavoritesCount(), 1);
+    Assertions.assertFalse(articleData.isFavorited());
+
+    CursorPager<ArticleData> cursorArticles =
+        queryService.findRecentArticlesWithCursor(
+            null,
+            null,
+            null,
+            anotherUser.getUsername(),
+            new CursorPageParameter<>(null, 20, Direction.NEXT),
+            anotherUser);
+    Assertions.assertEquals(cursorArticles.getData().size(), 1);
+    Assertions.assertTrue(cursorArticles.getData().get(0).isBookmarked());
+
+    ArticleDataList notBookmarked =
+        queryService.findRecentArticles(null, null, null, user.getUsername(), new Page(), user);
+    Assertions.assertEquals(notBookmarked.getCount(), 0);
+  }
+
+  @Test
+  public void should_hide_bookmarks_of_other_users() {
+    User anotherUser = new User("other@email.com", "other", "123", "", "");
+    userRepository.save(anotherUser);
+    articleBookmarkRepository.save(new ArticleBookmark(article.getId(), anotherUser.getId()));
+
+    ArticleDataList asOtherUser =
+        queryService.findRecentArticles(
+            null, null, null, anotherUser.getUsername(), new Page(), user);
+    Assertions.assertEquals(asOtherUser.getCount(), 0);
+    Assertions.assertEquals(asOtherUser.getArticleDatas().size(), 0);
+
+    ArticleDataList anonymous =
+        queryService.findRecentArticles(
+            null, null, null, anotherUser.getUsername(), new Page(), null);
+    Assertions.assertEquals(anonymous.getCount(), 0);
+
+    CursorPager<ArticleData> anonymousCursor =
+        queryService.findRecentArticlesWithCursor(
+            null,
+            null,
+            null,
+            anotherUser.getUsername(),
+            new CursorPageParameter<>(null, 20, Direction.NEXT),
+            null);
+    Assertions.assertEquals(anonymousCursor.getData().size(), 0);
+  }
+
+  @Test
+  public void should_get_bookmark_count_for_anonymous_user() {
+    User anotherUser = new User("other@email.com", "other", "123", "", "");
+    userRepository.save(anotherUser);
+    articleBookmarkRepository.save(new ArticleBookmark(article.getId(), anotherUser.getId()));
+
+    ArticleData bySlug = queryService.findBySlug(article.getSlug(), null).get();
+    Assertions.assertEquals(bySlug.getBookmarksCount(), 1);
+    Assertions.assertFalse(bySlug.isBookmarked());
+
+    ArticleData byId = queryService.findById(article.getId(), null).get();
+    Assertions.assertEquals(byId.getBookmarksCount(), 1);
   }
 
   @Test

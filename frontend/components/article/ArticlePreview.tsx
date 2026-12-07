@@ -4,6 +4,7 @@ import Router from "next/router";
 import React from "react";
 import useSWR from "swr";
 
+import BookmarkButton from "./BookmarkButton";
 import CustomLink from "../common/CustomLink";
 import CustomImage from "../common/CustomImage";
 import { usePageDispatch } from "../../lib/context/PageContext";
@@ -104,6 +105,7 @@ const ArticlePreview = ({ article }) => {
           >
             <i className="ion-heart" /> {preview.favoritesCount}
           </button>
+          <BookmarkButton article={article} style={{ marginLeft: "0.5rem" }} />
         </div>
       </div>
 
