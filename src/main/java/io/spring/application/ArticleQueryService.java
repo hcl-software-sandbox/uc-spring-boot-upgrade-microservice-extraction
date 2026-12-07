@@ -37,6 +37,8 @@ public class ArticleQueryService {
     } else {
       if (user != null) {
         fillExtraInfo(id, user, articleData);
+      } else {
+        articleData.setBookmarksCount(articleBookmarksReadService.articleBookmarkCount(id));
       }
       return Optional.of(articleData);
     }
@@ -49,6 +51,9 @@ public class ArticleQueryService {
     } else {
       if (user != null) {
         fillExtraInfo(articleData.getId(), user, articleData);
+      } else {
+        articleData.setBookmarksCount(
+            articleBookmarksReadService.articleBookmarkCount(articleData.getId()));
       }
       return Optional.of(articleData);
     }
@@ -70,6 +75,9 @@ public class ArticleQueryService {
       String bookmarkedBy,
       CursorPageParameter<DateTime> page,
       User currentUser) {
+    if (!canViewBookmarks(bookmarkedBy, currentUser)) {
+      return new CursorPager<>(new ArrayList<>(), page.getDirection(), false);
+    }
     List<String> articleIds =
         articleReadService.findArticlesWithCursor(tag, author, favoritedBy, bookmarkedBy, page);
     if (articleIds.size() == 0) {
@@ -122,6 +130,9 @@ public class ArticleQueryService {
       String bookmarkedBy,
       Page page,
       User currentUser) {
+    if (!canViewBookmarks(bookmarkedBy, currentUser)) {
+      return new ArticleDataList(new ArrayList<>(), 0);
+    }
     List<String> articleIds =
         articleReadService.queryArticles(tag, author, favoritedBy, bookmarkedBy, page);
     int articleCount = articleReadService.countArticle(tag, author, favoritedBy, bookmarkedBy);
@@ -144,6 +155,11 @@ public class ArticleQueryService {
       int count = articleReadService.countFeedSize(followdUsers);
       return new ArticleDataList(articles, count);
     }
+  }
+
+  private boolean canViewBookmarks(String bookmarkedBy, User currentUser) {
+    return bookmarkedBy == null
+        || (currentUser != null && bookmarkedBy.equals(currentUser.getUsername()));
   }
 
   private void fillExtraInfo(List<ArticleData> articles, User currentUser) {
